@@ -39,3 +39,49 @@ jobs:
           fi
           bash gradlew --no-daemon --stacktrace "${args[@]}" \
             :app:assembleDebug :app:testDebugUnitTest :app:compileReleaseKotlin
+      - name: Build and verify the default Vibe Lab release APK
+        if: matrix.variant == 'routes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --stacktrace assembleRelease
+
+          mapfile -d '' apks < <(find app/build/outputs/apk/release -type f -name '*.apk' -print0)
+          if (( ${#apks[@]} != 1 )); then
+            printf 'Expected exactly one release APK, found %s\n' "${#apks[@]}" >&2
+            exit 1
+          fi
+          apk="${apks[0]}"
+          python3 scripts/demo/verify-apk.py routes --apk "$apk"
+
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not found}}"
+          aapt="$(find "$sdk/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt -print | sort -V | tail -n 1)"
+          test -x "$aapt"
+          badging="$("$aapt" dump badging "$apk")"
+          grep -q "^package: name='com.trae.pico.christmas' " <<< "$badging"
+          grep -q "^native-code: 'arm64-v8a'$" <<< "$badging"
+
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/vibelab-manifest.txt"
+          if grep -Eq 'PreviewReceiver|android:debuggable.*0xffffffff' "$RUNNER_TEMP/vibelab-manifest.txt"; then
+            echo 'Vibe Lab release contains a debug entry point or is debuggable' >&2
+            exit 1
+          fi
+
+          python3 - "$apk" <<'PY'
+          import re
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as apk:
+              dex = b"".join(
+                  apk.read(name) for name in apk.namelist()
+                  if re.fullmatch(r"classes[0-9]*\.dex", name)
+              )
+          prefix = b"Lcom/trae/pico/christmas/"
+          if prefix + b"content/ChristmasScene;" not in dex:
+              raise SystemExit("Default three-route scene missing from release")
+          for forbidden in (b"content/demo/StarDemoScene;", b"PreviewReceiver;"):
+              if prefix + forbidden in dex:
+                  raise SystemExit(f"Unexpected demo/debug code in release: {forbidden!r}")
+          PY
+          sha256sum "$apk"
