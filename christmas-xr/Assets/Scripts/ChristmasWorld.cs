@@ -32,8 +32,6 @@ public class ChristmasWorld : MonoBehaviour
     private static readonly float[] GiftAngles = { 20f, 117f, 203f, 272f, 321f, 66f };
 
     private Font _font;
-    private GameObject _worldRoot;
-    private bool _aligned;
 
     private void Awake()
     {
@@ -49,45 +47,6 @@ public class ChristmasWorld : MonoBehaviour
 
         var gaze = gameObject.AddComponent<GazeInteractor>();
         gaze.Initialize(EyeCamera, Hud);
-
-        GroupWorldObjects();
-    }
-
-    private void Update()
-    {
-        // Place the whole scene in front of wherever the user is actually facing.
-        // The XR pose is only valid after the first frames, so wait for it once.
-        if (_aligned || _worldRoot == null || !XRCameraRig.HasPose) return;
-
-        Vector3 forward = EyeCamera.transform.forward;
-        forward.y = 0f;
-        if (forward.sqrMagnitude < 0.01f) return;
-
-        float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-        _worldRoot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        _worldRoot.transform.position = new Vector3(
-            EyeCamera.transform.position.x,
-            0f,
-            EyeCamera.transform.position.z);
-
-        _aligned = true;
-        Debug.Log($"WORLD_ALIGNED yaw={yaw:F1} eye={EyeCamera.transform.position:F2}");
-    }
-
-    /// <summary>Reparents everything built at runtime under a single movable root.</summary>
-    private void GroupWorldObjects()
-    {
-        var root = new GameObject("World Root");
-        var transforms = FindObjectsOfType<Transform>();
-        foreach (var candidate in transforms)
-        {
-            if (candidate.parent != null) continue;
-            var go = candidate.gameObject;
-            if (go == gameObject || go == root) continue;
-            if (go.name == "XR Rig" || go.name == "Gaze Reticle") continue;
-            candidate.SetParent(root.transform, true);
-        }
-        _worldRoot = root;
     }
 
     private static Font CreateFont()
@@ -159,75 +118,9 @@ public class ChristmasWorld : MonoBehaviour
 
     private void BuildTree()
     {
-        var treeRoot = new GameObject("Christmas Tree");
-        treeRoot.transform.position = new Vector3(0f, 0f, 1.7f);
+        var tree = new GameObject("Christmas Tree");
+        tree.transform.position = new Vector3(0f, 0f, 1.7f);
 
-        // Prefer the AI generated tree (V2Fun) when it was imported into Resources.
-        var model = Resources.Load<GameObject>("ChristmasTree");
-        if (model != null)
-        {
-            var instance = Instantiate(model, treeRoot.transform);
-            instance.name = "AI Christmas Tree";
-            FitModel(instance, 1.68f);
-            ApplyStylizedMaterials(instance);
-            Debug.Log("TREE_MODEL loaded from Resources/ChristmasTree");
-            return;
-        }
-
-        Debug.Log("TREE_MODEL fallback to procedural tree");
-        BuildProceduralTree(treeRoot.transform);
-    }
-
-    /// <summary>Scales the imported model to a target height and puts its base on the ground.</summary>
-    private static void FitModel(GameObject instance, float targetHeight)
-    {
-        var renderers = instance.GetComponentsInChildren<Renderer>();
-        if (renderers.Length == 0) return;
-
-        var bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-
-        float scale = targetHeight / Mathf.Max(0.001f, bounds.size.y);
-        instance.transform.localScale = Vector3.one * scale;
-
-        bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-
-        Vector3 delta = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
-        instance.transform.position += delta;
-    }
-
-    /// <summary>
-    /// Replaces imported PBR materials with an unlit textured look so the AI tree
-    /// matches the flat, toy-like lighting of the rest of the scene.
-    /// </summary>
-    private static void ApplyStylizedMaterials(GameObject instance)
-    {
-        var shader = Shader.Find("Unlit/Texture");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
-        if (shader == null) return;
-
-        var renderers = instance.GetComponentsInChildren<Renderer>();
-        foreach (var renderer in renderers)
-        {
-            var materials = renderer.materials;
-            for (int i = 0; i < materials.Length; i++)
-            {
-                var source = materials[i];
-                var stylized = new Material(shader);
-                if (source != null && source.mainTexture != null)
-                {
-                    stylized.mainTexture = source.mainTexture;
-                }
-                stylized.color = new Color(1.02f, 1.02f, 1.02f, 1f);
-                materials[i] = stylized;
-            }
-            renderer.materials = materials;
-        }
-    }
-
-    private void BuildProceduralTree(Transform tree)
-    {
         var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         trunk.name = "Trunk";
         trunk.transform.SetParent(tree.transform, false);
@@ -249,7 +142,7 @@ public class ChristmasWorld : MonoBehaviour
         for (int i = 0; i < tierRadii.Length; i++)
         {
             var tier = new GameObject("Tier " + (i + 1));
-            tier.transform.SetParent(tree, false);
+            tier.transform.SetParent(tree.transform, false);
             tier.transform.localPosition = new Vector3(0f, tierCenters[i], 0f);
             var filter = tier.AddComponent<MeshFilter>();
             filter.sharedMesh = CreateConeMesh(tierRadii[i], tierHeights[i], 28);
@@ -265,7 +158,7 @@ public class ChristmasWorld : MonoBehaviour
             for (int i = 0; i < ornamentColors.Length; i++)
             {
                 var ornament = new GameObject("Ornament");
-                ornament.transform.SetParent(tree, false);
+                ornament.transform.SetParent(tree.transform, false);
                 float angle = i * 90f + tier * 33f;
                 float radius = tierRadii[tier] * 0.68f;
                 float rad = angle * Mathf.Deg2Rad;
@@ -282,7 +175,7 @@ public class ChristmasWorld : MonoBehaviour
         }
 
         var starObject = new GameObject("Star");
-        starObject.transform.SetParent(tree, false);
+        starObject.transform.SetParent(tree.transform, false);
         starObject.transform.localPosition = new Vector3(0f, 1.72f, 0f);
         var starFilter = starObject.AddComponent<MeshFilter>();
         starFilter.sharedMesh = sphereMesh;
@@ -343,247 +236,81 @@ public class ChristmasWorld : MonoBehaviour
 
     private void BuildSnow()
     {
-        var softFlake = CreateSoftCircleTexture(64, 0.30f);
-
-        // Three depth layers: close flakes, far haze, and sparse glints.
-        BuildSnowLayer(
-            name: "Snow Near",
-            position: new Vector3(0f, 1.75f, 1.7f),
-            shapeScale: new Vector3(2.6f, 0.35f, 2.6f),
-            texture: softFlake,
-            color: new Color(1f, 1f, 1f, 0.95f),
-            rate: 55f,
-            maxParticles: 420,
-            lifetime: new Vector2(7f, 12f),
-            size: new Vector2(0.012f, 0.030f),
-            fallSpeed: new Vector2(0.07f, 0.16f),
-            useNoise: true);
-
-        BuildSnowLayer(
-            name: "Snow Far",
-            position: new Vector3(0f, 2.1f, 1.7f),
-            shapeScale: new Vector3(5.0f, 0.6f, 5.0f),
-            texture: softFlake,
-            color: new Color(0.86f, 0.92f, 1f, 0.55f),
-            rate: 70f,
-            maxParticles: 520,
-            lifetime: new Vector2(10f, 16f),
-            size: new Vector2(0.006f, 0.014f),
-            fallSpeed: new Vector2(0.04f, 0.09f),
-            useNoise: false);
-
-        BuildSnowLayer(
-            name: "Snow Glints",
-            position: new Vector3(0f, 1.4f, 1.7f),
-            shapeScale: new Vector3(2.2f, 1.2f, 2.2f),
-            texture: softFlake,
-            color: new Color(1f, 0.94f, 0.78f, 0.9f),
-            rate: 3.5f,
-            maxParticles: 24,
-            lifetime: new Vector2(0.7f, 1.6f),
-            size: new Vector2(0.010f, 0.022f),
-            fallSpeed: new Vector2(0.01f, 0.04f),
-            useNoise: false);
-    }
-
-    private void BuildSnowLayer(
-        string name,
-        Vector3 position,
-        Vector3 shapeScale,
-        Texture texture,
-        Color color,
-        float rate,
-        int maxParticles,
-        Vector2 lifetime,
-        Vector2 size,
-        Vector2 fallSpeed,
-        bool useNoise)
-    {
-        var snowObject = new GameObject(name);
-        snowObject.transform.position = position;
+        var snowObject = new GameObject("Snow");
+        snowObject.transform.position = new Vector3(0f, 1.4f, 1.7f);
         var particles = snowObject.AddComponent<ParticleSystem>();
 
         var main = particles.main;
-        main.loop = true;
-        main.prewarm = false; // the world root is re-anchored in front of the user after start
-        main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime.x, lifetime.y);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.08f);
-        main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
-        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-        main.startColor = color;
-        main.gravityModifier = 0f;
-        main.maxParticles = maxParticles;
+        main.startLifetime = 9f;
+        main.startSpeed = 0.12f;
+        main.startSize = 0.022f;
+        main.maxParticles = 600;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
         var emission = particles.emission;
-        emission.rateOverTime = rate;
+        emission.rateOverTime = 55f;
 
         var shape = particles.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = shapeScale;
+        shape.scale = new Vector3(3.4f, 0.2f, 3.4f);
 
         var velocity = particles.velocityOverLifetime;
         velocity.enabled = true;
-        velocity.space = ParticleSystemSimulationSpace.World;
-        velocity.x = new ParticleSystem.MinMaxCurve(-0.03f, 0.03f);
-        velocity.y = new ParticleSystem.MinMaxCurve(-fallSpeed.y, -fallSpeed.x);
-        velocity.z = new ParticleSystem.MinMaxCurve(-0.03f, 0.03f);
-
-        if (useNoise)
-        {
-            var noise = particles.noise;
-            noise.enabled = true;
-            noise.strength = 0.10f;
-            noise.frequency = 0.35f;
-            noise.scrollSpeed = 0.12f;
-            noise.damping = true;
-            noise.octaveCount = 2;
-            noise.quality = ParticleSystemNoiseQuality.Medium;
-        }
-
-        var rotation = particles.rotationOverLifetime;
-        rotation.enabled = true;
-        rotation.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
-
-        var sizeOverLifetime = particles.sizeOverLifetime;
-        sizeOverLifetime.enabled = true;
-        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, BuildSizeCurve());
-
-        var colorOverLifetime = particles.colorOverLifetime;
-        colorOverLifetime.enabled = true;
-        colorOverLifetime.color = new ParticleSystem.MinMaxGradient(BuildFadeGradient());
+        velocity.x = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+        velocity.y = new ParticleSystem.MinMaxCurve(-0.16f, -0.10f);
+        velocity.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
 
         var renderer = snowObject.GetComponent<ParticleSystemRenderer>();
-        renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        renderer.sortMode = ParticleSystemSortMode.Distance;
-        renderer.maxParticleSize = 0.08f;
-
-        var shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        var shader = Shader.Find("Particles/Standard Unlit");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
         if (shader == null) shader = DefaultShader;
-        var material = new Material(shader)
-        {
-            mainTexture = texture,
-            color = Color.white,
-        };
+        var material = new Material(shader);
+        material.color = Color.white;
         renderer.sharedMaterial = material;
-    }
-
-    private static AnimationCurve BuildSizeCurve()
-    {
-        var curve = new AnimationCurve();
-        curve.AddKey(0f, 0.55f);
-        curve.AddKey(0.15f, 1f);
-        curve.AddKey(0.7f, 0.92f);
-        curve.AddKey(1f, 0.45f);
-        return curve;
-    }
-
-    private static Gradient BuildFadeGradient()
-    {
-        var gradient = new Gradient();
-        gradient.SetKeys(
-            new[]
-            {
-                new GradientColorKey(Color.white, 0f),
-                new GradientColorKey(Color.white, 1f),
-            },
-            new[]
-            {
-                new GradientAlphaKey(0f, 0f),
-                new GradientAlphaKey(1f, 0.12f),
-                new GradientAlphaKey(0.9f, 0.75f),
-                new GradientAlphaKey(0f, 1f),
-            });
-        return gradient;
-    }
-
-    /// <summary>
-    /// Radial falloff texture: a bright core with a quick, soft edge, so flakes stay
-    /// readable instead of blooming into large soft discs.
-    /// </summary>
-    private static Texture2D CreateSoftCircleTexture(int resolution, float coreRadius)
-    {
-        var texture = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
-        {
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear,
-        };
-
-        var pixels = new Color32[resolution * resolution];
-        float half = resolution * 0.5f;
-        for (int y = 0; y < resolution; y++)
-        {
-            for (int x = 0; x < resolution; x++)
-            {
-                float dx = (x + 0.5f - half) / half;
-                float dy = (y + 0.5f - half) / half;
-                float distance = Mathf.Sqrt(dx * dx + dy * dy);
-
-                float alpha;
-                if (distance <= coreRadius) alpha = 1f;
-                else alpha = Mathf.Pow(1f - Mathf.Clamp01((distance - coreRadius) / (1f - coreRadius)), 1.8f);
-
-                byte value = (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f);
-                pixels[y * resolution + x] = new Color32(255, 255, 255, value);
-            }
-        }
-
-        texture.SetPixels32(pixels);
-        texture.Apply(false, true);
-        return texture;
     }
 
     private void BuildHud()
     {
-        // Deliberately small and translucent so it reads as part of the scene.
-        var canvas = CreateCanvas("HUD", new Vector2(720f, 150f), new Vector3(0f, 1.26f, 1.12f), Quaternion.identity);
-        AddPanel(canvas.transform, new Vector2(720f, 150f), Vector2.zero, new Color(0.03f, 0.06f, 0.09f, 0.20f));
+        var canvas = CreateCanvas("HUD", new Vector2(1000f, 340f), new Vector3(0f, 1.02f, 1.28f), Quaternion.Euler(0f, 180f, 0f));
+        AddPanel(canvas.transform, new Vector2(1000f, 340f), new Vector2(0f, 0f), new Color(0.04f, 0.09f, 0.14f, 0.88f));
 
-        CreateText(canvas.transform, "圣诞雪屋", 26, FontStyle.Normal,
-            new Vector2(680f, 34f), new Vector2(0f, 46f), new Color(0.95f, 0.93f, 0.88f, 0.9f));
-        var counter = CreateText(canvas.transform, "已拆礼物  0 / 6", 22, FontStyle.Normal,
-            new Vector2(680f, 30f), new Vector2(0f, 12f), new Color(1f, 0.82f, 0.42f, 0.95f));
-        var message = CreateText(canvas.transform, "注视礼物约 1 秒拆开",
-            20, FontStyle.Normal, new Vector2(680f, 62f), new Vector2(0f, -44f), new Color(0.86f, 0.89f, 0.94f, 0.82f));
-
-        var presence = canvas.gameObject.AddComponent<UiPresence>();
-        presence.Initialize(EyeCamera.transform, 0.40f, 1f, 9f);
+        CreateText(canvas.transform, "圣诞雪屋  Christmas Snow House", 46, FontStyle.Bold,
+            new Vector2(960f, 70f), new Vector2(0f, 108f), Color.white);
+        var counter = CreateText(canvas.transform, "已拆礼物 Gifts  0 / 6", 34, FontStyle.Normal,
+            new Vector2(960f, 56f), new Vector2(0f, 40f), new Color(1f, 0.78f, 0.24f));
+        var message = CreateText(canvas.transform, "用视线注视礼物盒约 1 秒即可拆开 / Gaze at a gift for 1s",
+            30, FontStyle.Normal, new Vector2(940f, 90f), new Vector2(0f, -60f), new Color(0.78f, 0.85f, 0.94f));
 
         Hud = gameObject.AddComponent<HudController>();
         Hud.Initialize(counter, message, 6);
-        Hud.SetBubbleContext(EyeCamera, _font);
     }
 
     private void BuildSidePanels()
     {
-        var softText = new Color(0.90f, 0.90f, 0.87f, 0.92f);
-        var panelSize = new Vector2(460f, 560f);
-
-        var guideCanvas = CreateCanvas("Guide Panel", panelSize,
-            new Vector3(-1.02f, 1.20f, 1.30f), Quaternion.Euler(0f, -36f, 0f));
-        AddPanel(guideCanvas.transform, panelSize, Vector2.zero, new Color(0.02f, 0.05f, 0.08f, 0.10f));
-        CreateText(guideCanvas.transform, "玩法", 26, FontStyle.Normal,
-            new Vector2(400f, 40f), new Vector2(0f, 236f), softText);
+        var guideCanvas = CreateCanvas("Guide Panel", new Vector2(620f, 760f),
+            new Vector3(-0.92f, 1.32f, 1.42f), Quaternion.Euler(0f, 152f, 0f));
+        AddPanel(guideCanvas.transform, new Vector2(620f, 760f), Vector2.zero, new Color(0.05f, 0.11f, 0.17f, 0.9f));
+        CreateText(guideCanvas.transform, "玩法说明  How to Play", 40, FontStyle.Bold,
+            new Vector2(560f, 60f), new Vector2(0f, 320f), Color.white);
         CreateText(guideCanvas.transform,
-            "抬头看雪，星星会呼吸\n" +
-            "注视礼物约 1 秒拆开\n" +
-            "每份礼物是一句祝福\n" +
-            "两块面板只在你看它时出现",
-            22, FontStyle.Normal, new Vector2(380f, 420f), new Vector2(0f, -10f), new Color(0.84f, 0.87f, 0.92f, 0.86f));
-        var guidePresence = guideCanvas.gameObject.AddComponent<UiPresence>();
-        guidePresence.Initialize(EyeCamera.transform, 0f, 0.95f, 14f);
+            "1  抬头看雪，星星会轻轻浮动\n" +
+            "2  视线注视礼物盒约 1 秒拆开\n" +
+            "3  每份礼物都会给你一句祝福\n" +
+            "4  左右两块面板是独立窗口\n\n" +
+            "1  Snow keeps falling\n" +
+            "2  Gaze at a gift ~1s to open\n" +
+            "3  Every gift carries a wish\n" +
+            "4  Two floating panels around you",
+            30, FontStyle.Normal, new Vector2(540f, 600f), new Vector2(0f, -20f), new Color(0.80f, 0.87f, 0.95f));
 
-        var wishCanvas = CreateCanvas("Wish Panel", panelSize,
-            new Vector3(1.02f, 1.20f, 1.30f), Quaternion.Euler(0f, 36f, 0f));
-        AddPanel(wishCanvas.transform, panelSize, Vector2.zero, new Color(0.02f, 0.05f, 0.08f, 0.10f));
-        CreateText(wishCanvas.transform, "心愿单", 26, FontStyle.Normal,
-            new Vector2(400f, 40f), new Vector2(0f, 236f), softText);
-        var wishText = CreateText(wishCanvas.transform, "还没有拆开礼物",
-            22, FontStyle.Normal, new Vector2(380f, 420f), new Vector2(0f, -10f), new Color(0.84f, 0.87f, 0.92f, 0.86f));
+        var wishCanvas = CreateCanvas("Wish Panel", new Vector2(620f, 760f),
+            new Vector3(0.92f, 1.32f, 1.42f), Quaternion.Euler(0f, 208f, 0f));
+        AddPanel(wishCanvas.transform, new Vector2(620f, 760f), Vector2.zero, new Color(0.05f, 0.11f, 0.17f, 0.9f));
+        CreateText(wishCanvas.transform, "我的心愿单  My Wishes", 40, FontStyle.Bold,
+            new Vector2(560f, 60f), new Vector2(0f, 320f), Color.white);
+        var wishText = CreateText(wishCanvas.transform, "还没有拆开礼物。\nNo gifts opened yet.",
+            30, FontStyle.Normal, new Vector2(540f, 560f), new Vector2(0f, 0f), new Color(0.80f, 0.87f, 0.95f));
         wishText.alignment = TextAnchor.UpperLeft;
-        var wishPresence = wishCanvas.gameObject.AddComponent<UiPresence>();
-        wishPresence.Initialize(EyeCamera.transform, 0f, 0.95f, 14f);
 
         Hud.AttachWishList(wishText);
     }
@@ -593,7 +320,9 @@ public class ChristmasWorld : MonoBehaviour
         var canvasObject = new GameObject(name);
         canvasObject.transform.position = position;
         canvasObject.transform.rotation = rotation;
-        canvasObject.transform.localScale = Vector3.one * 0.001f;
+        // The canvas is yawed 180 degrees to face the viewer, which mirrors its text;
+        // flipping the X scale keeps the wording readable from the headset position.
+        canvasObject.transform.localScale = new Vector3(-0.001f, 0.001f, 0.001f);
 
         var canvas = canvasObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;

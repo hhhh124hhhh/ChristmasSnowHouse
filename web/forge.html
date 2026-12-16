@@ -1,6 +1,12 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>午夜玩具奇境 · Midnight Toyverse</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081632;color:ivory;font:15px system-ui;overflow:hidden}canvas{display:block;touch-action:none}header,footer{position:absolute;left:0;width:100%;display:flex;align-items:center;padding:26px 4%;gap:12px;pointer-events:none}header{top:0;background:linear-gradient(#04112899,transparent)}footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#03102bc9);padding-bottom:max(26px,env(safe-area-inset-bottom))}b{font:22px Georgia,serif;letter-spacing:.16em}small{display:block;font:10px Georgia;letter-spacing:.29em;color:#ffdf9a;margin-top:5px}button{pointer-events:auto;cursor:pointer;color:inherit;border:1px solid #ffeac34d;background:#091832a8;border-radius:30px;padding:10px 16px;font:inherit}button:hover{background:#285172}#message{font:18px Georgia,serif;letter-spacing:.09em;text-shadow:0 2px 5px #001; text-align:center}#score{color:#ffe5a0;letter-spacing:.6em}#sound{margin-left:auto}@media(max-width:520px){header{gap:6px;padding-top:18px}button{font-size:13px;padding:9px}b{font-size:18px}small{font-size:8px}#message{font-size:15px}}
+@media(min-aspect-ratio:1/1) and (max-height:720px){
+ footer{padding:12px 4%;gap:6px}
+ #score{position:fixed;left:4%;bottom:16px;letter-spacing:.18em}
+ #message{font-size:15px}
+ #reset{position:fixed;right:4%;bottom:10px}
+}
 </style><script type=importmap>{"imports":{"three":"./lib/three.module.js"}}</script>
 <header><div><b>午夜玩具奇境</b><small>MIDNIGHT TOYVERSE</small></div><button id="sound">♫ 开启音乐</button><button id="xr" hidden>进入 XR</button></header>
 <footer><div id="score"></div><div id="message">正在装载雪夜小镇…</div><button id="reset" hidden>再来一次</button></footer>

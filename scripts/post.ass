@@ -1,0 +1,22 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Title,Microsoft YaHei,78,&H00EDFAFF,&H000000FF,&H70251307,&H90231006,-1,0,0,0,100,100,5,0,1,3,4,8,30,30,218,1
+Style: Small,Georgia,35,&H0091DDFF,&H000000FF,&H50211306,&H80221306,-1,0,0,0,100,100,5,0,1,1,2,8,30,30,156,1
+Style: Note,Microsoft YaHei,59,&H00F3FCFF,&H000000FF,&H35251307,&H90231006,-1,0,0,0,100,100,3,0,1,4,3,2,38,38,365,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.98,Title,,0,0,0,,{\fad(80,180)}小鹿在等你拆礼物
+Dialogue: 0,0:00:00.00,0:00:01.98,Small,,0,0,0,,{\fad(80,180)}NORTHLIGHT POST
+Dialogue: 0,0:00:02.05,0:00:04.36,Note,,0,0,0,,{\fad(180,180)}猜猜第三个盒子里有什么？
+Dialogue: 0,0:00:04.50,0:00:05.87,Note,,0,0,0,,{\fad(90,120)}第一颗星，送你好运
+Dialogue: 0,0:00:06.00,0:00:07.40,Note,,0,0,0,,{\fad(90,120)}第二颗星，送你勇气
+Dialogue: 0,0:00:07.58,0:00:09.30,Note,,0,0,0,,{\fad(120,200)}第三颗星……
+Dialogue: 0,0:00:09.50,0:00:12.80,Note,,0,0,0,,{\fad(250,300)}送你一整片极光
+Dialogue: 0,0:00:13.00,0:00:16.00,Title,,0,0,0,,{\fad(280,360)}极光邮局
+Dialogue: 0,0:00:13.00,0:00:16.00,Small,,0,0,0,,{\fad(280,360)}NORTHLIGHT POST
+Dialogue: 0,0:00:13.20,0:00:16.00,Note,,0,0,0,,{\fad(350,330)}你想把这场雪寄给谁？

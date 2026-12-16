@@ -1,10 +1,25 @@
 """PICO emulator throw pad. Each drag becomes one complete tracked hand sequence."""
 from pathlib import Path
+import subprocess,shutil
 import os,sys,time,threading,queue,json,math,tkinter as tk
 sys.path.insert(0,os.environ.get('PICO_TEST_CLIENT',r'D:\pico-tools\emulator\skills\emulator-test-server-client'))
 import client
 api=client.Client()
 log=Path(__file__).with_name('gestures.log')
+def preview(key):
+    """Explicit debug-only receiver, scoped to the selected emulator."""
+    adb=shutil.which('adb') or str(Path(os.environ.get('ANDROID_HOME',Path.home()/'AppData/Local/Android/Sdk'))/'platform-tools/adb.exe')
+    pkg='com.trae.pico.christmas'
+    cmd=[adb,'-s',os.getenv('PICO_EMULATOR','emulator-5554'),'shell','am','broadcast',
+         '-n',pkg+'/.PreviewReceiver','--ei','key',str(key)]
+    result=subprocess.run(cmd,capture_output=True,text=True,timeout=6,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    if result.returncode or f'result={key}' not in result.stdout:
+        raise RuntimeError('请确认已启动模拟器和新版调试包')
+    return {1:'拉环开盒',2:'投喂亮灯',3:'双星连击'}[key]
+
+if __name__=='__main__' and '--preview' in sys.argv:
+    print(preview(int(sys.argv[sys.argv.index('--preview')+1])))
+    sys.exit()
 def gesture(side,dx,dy,ms=700):
     # Calibrated for 80 degrees, right-eye projection in PICO Emulator 6.3.
     tracks=[]
@@ -66,7 +81,19 @@ def window():
         c.create_line(x,232,x,118,width=2,fill='#50657f',arrow='last')
         word(x,266,'★',38,col)
         word(x,314,['左手','双手','右手'][i],12,col)
-    msg=word(173,363,'拖得越高，抛得越远',10,'#d6eaff')
+    word(173,347,'1 开盒     2 命中亮灯     3 双星连击',10)
+    msg=word(173,378,'轻轻抬起，松手自动投喂',10,'#d6eaff')
+    commands=queue.Queue()
+    replies=queue.Queue()
+    def worker():
+        while True:
+            try: replies.put(preview(commands.get()))
+            except Exception as exc: replies.put(str(exc)[:28])
+    threading.Thread(target=worker,daemon=True).start()
+    def shortcut(e):
+        if e.char in ('1','2','3'): commands.put(int(e.char))
+    w.bind('<KeyPress>',shortcut)
+    w.after(150,w.focus_force)
     results=queue.Queue()
     drag=None
     busy=False
@@ -99,6 +126,7 @@ def window():
         threading.Thread(target=play,daemon=True).start()
     def poll():
         nonlocal busy
+        if not replies.empty(): c.itemconfig(msg,text=replies.get())
         if not results.empty():
             busy=False
             c.delete('line')

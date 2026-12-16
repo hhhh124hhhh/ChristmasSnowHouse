@@ -11,6 +11,7 @@ scene.add(world)
 const sky=await new T.TextureLoader().loadAsync('moon.png')
 sky.colorSpace=T.SRGBColorSpace
 scene.background=sky
+scene.backgroundIntensity=.46
 function resize(){
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
@@ -26,8 +27,8 @@ const [deer,whale,house,tree,sled,star]=await Promise.all(['deer','leviathan','h
 const boat=new T.Group()
 boat.add(whale,house,tree)
 world.add(boat,deer,sled)
-scene.add(new T.HemisphereLight(0xfff5ed,0xb8caff,1.9))
-for(const [x,y,z,c,i] of [[-2,3,2,0xffe6b7,2.3],[1,2,-2,0xffad54,5],[2,0,1,0x8abaff,1.3]]){
+scene.add(new T.HemisphereLight(0xdceaff,0x847ba9,1.12))
+for(const [x,y,z,c,i] of [[-3,4,2,0xffe3be,2.65],[2,2,-3,0x91dfff,3.25],[2,0,1,0xffba82,.62]]){
  const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)
 }
 const audio=new Audio('stardust.mp3')
@@ -40,9 +41,47 @@ function sound(on){
 $('sound').onclick=()=>{muted=!audio.paused;sound(!muted)}
 const [parcel,bow,bot,train,rail,dial,village]=await Promise.all(['parcel','bow','clockwork','train','rail','orrery','village'].map(n=>loader.loadAsync('models/'+n+'.glb').then(r=>{r.scene.animations=r.animations;return r.scene})))
 boat.add(deer,village)
-for(const toy of [train,bot])toy.traverse(o=>{if(o.isMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setRGB(.48,.44,.39)}})
 const [streamers,forge,pool,shadow,lamp]=await Promise.all(['streamers','forge','pool','contact','lamp'].map(n=>loader.loadAsync('models/'+n+'.glb').then(r=>r.scene)))
-world.add(streamers,forge,pool,shadow,lamp)
+const trainShadow=shadow.clone()
+world.add(streamers,forge,pool,shadow,lamp,trainShadow)
+// The shared models carry extra emission for passthrough. Restore directional shading here.
+function relight(root,fill,roughness){
+ root.traverse(o=>{
+  if(!o.isMesh)return
+  const m=o.material
+  m.emissiveMap=m.map
+  m.emissive.setRGB(fill,fill*.96,fill*.94)
+  if(roughness)m.roughness=roughness
+ })
+}
+for(const toy of [train,bot,house,tree,deer,sled])relight(toy,.36)
+relight(whale,.32)
+relight(parcel,.21,.55)
+relight(bow,.33,.39)
+relight(rail,.19,.49)
+for(const root of [dial,village])root.traverse(o=>{
+ if(!o.isMesh)return
+ const m=o.material
+ if(m.transparent)m.opacity*=root===dial ? .55 : .48
+ else{
+  m.emissive.multiplyScalar(root===dial ? .46 : .19)
+  m.color.setScalar(.64)
+ }
+})
+// Bake soft contact into the sloping snow bank once, in island coordinates.
+village.traverse(o=>{
+ if(!o.isMesh||o.material.name!=='body')return
+ const p=o.geometry.attributes.position,colors=new Float32Array(3*p.count)
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=p.getZ(i),height=p.getY(i)-(.044-.285*x)
+  const contact=(cx,r)=>Math.exp(-(((x-cx)**2+z*z)/(r*r)))
+  const occlusion=Math.max(contact(-.214,.085),contact(-.055,.078),contact(.125,.05))
+  const shade=1-.78*occlusion*Math.exp(-((height/.033)**2))
+  colors.set([shade*.83,shade*.94,shade],3*i)
+ }
+ o.geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+ o.material.vertexColors=true
+})
 const mixer=new T.AnimationMixer(whale)
 mixer.clipAction(whale.animations[0]).play()
 const parts=Array.from({length:9},(_,i)=>bot.getObjectByName('Tin'+i))
@@ -91,9 +130,11 @@ function stars(n,s,parent){
  const cloud=new T.Points(geo,new T.PointsMaterial({map:new T.CanvasTexture(cv),size:s,blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
  cloud.frustumCulled=false
  parent.add(cloud)
- return pos
+ return cloud
 }
-const dust=stars(1300,.032,world),gold=stars(144,.064,world),bulbs=stars(70,.067,tree)
+const snowflakes=stars(1300,.032,world),trail=stars(144,.052,world),treeLights=stars(70,.067,tree)
+const dust=snowflakes.geometry.attributes.position,gold=trail.geometry.attributes.position,bulbs=treeLights.geometry.attributes.position
+trail.material.opacity=.72
 for(let i=0;i<70;i++){
  const u=i/70,r=.44*(1-u)+.04
  bulbs.setXYZ(i,r*cos(u*30),.13+.78*u,r*sin(u*30))
@@ -112,7 +153,7 @@ function render(time){
  gifts.forEach(([box,lid],i)=>{
  const up=i?growth(i):ease((age-.18)/.88),s=i?.125*(1-up):.4*(1-ease((age-1.22)/.55))
  const X=i?(i-3)*.25:0,Y=i?-.49:-.045-.25*up,Z=i?0:.35
- pose(box,X,Y,Z,s,.24*sin(time+i))
+ pose(box,X,Y,Z,s,i ? .24*sin(time+i) : .35+.13*sin(time))
  pose(lid,X+.55*up,Y+s*.47+.5*up+.28*sin(up*PI),Z,s*(1-up),box.rotation.y)
  lid.rotation.z=-3*up
  })
@@ -120,15 +161,19 @@ function render(time){
  boat.rotation.z=.075*sin(time*2)
  pose(whale,0,-.372,0,.51)
  pose(tree,-.055,.058,0,.37*growth(1))
+ treeLights.visible=growth(1)>.05
+ treeLights.material.opacity=.69+.12*sin(time*2.8)
  pose(house,-.214,.097,.01,.205*growth(2),.38)
  pose(village,0,0,0,growth(1))
  pose(deer,.125,.007,.03,.2*growth(1),.22)
  pose(sled,.4*cos(t*1.65),.38+.08*sin(t*2.4),.27*sin(t*1.65),.12*growth(5),PI/2-t*1.65)
  pose(rail,0,-.55,0,.71*growth(3))
- pose(train,.632*sin(t),-.55,.632*cos(t),.16*growth(3),t)
+ const track=growth(3),radius=.632*track
+ pose(train,radius*sin(t),-.55,radius*cos(t),.16*track,t)
+ pose(trainShadow,train.position.x,-.56,train.position.z,.205*track,t)
  pose(streamers,0,-.19,.35,.92*ease((age-.15)/.65)*(1-ease((age-1.03)/1.24)),age*.39)
  pose(pool,0,-.569,0,.887*growth(3))
- pose(lamp,.632*sin(t)+.14*cos(t),-.54,.632*cos(t)-.14*sin(t),.15*growth(3))
+ pose(lamp,train.position.x+.14*track*cos(t),-.54,train.position.z-.14*track*sin(t),.15*track)
  const a=hits.length<4?-1:time-hits[3],fly=ease(a/1.63),land=ease((a-5.44)/1.12)
  const size=(.52-.2*land)*ease(a/.68)
  pose(bot,.25*(1-fly)-.47*land,-.53+.31*fly*(1-land)+.04*Math.abs(sin(4*t))*land,.48-.28*land,size,.4*land+.15*sin(time*2))
@@ -167,8 +212,8 @@ function render(time){
  }
  dust.needsUpdate=gold.needsUpdate=true
 
- camera.position.set(0,.09,Math.max(2.03,1.69/camera.aspect))
- camera.lookAt(0,-.015,0)
+ camera.position.set(0,.09,Math.max(2.35,1.78/camera.aspect))
+ camera.lookAt(0,camera.aspect>1?-.09:-.015,0)
  renderer.render(scene,camera)
 }
 renderer.setAnimationLoop(()=>render(now()))
